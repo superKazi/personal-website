@@ -67,7 +67,7 @@ export default defineConfig([
             {
               regex: String.raw`^(?!\./(?:${coreModules.join("|")})\.ts$)`,
               caseSensitive: true,
-              message: "The functional core may only import other core modules.",
+              message: "Core modules may only import other core modules.",
             },
           ],
         },
@@ -77,7 +77,7 @@ export default defineConfig([
         ...explicitGain,
         {
           selector: "ImportExpression, TSImportType",
-          message: "Use static imports so the functional core boundary can be checked.",
+          message: "Use static imports to enforce the core boundary.",
         },
       ],
     },

@@ -17,6 +17,16 @@ async function checkNoScript(browser, url) {
       .evaluate((el) => getComputedStyle(el).opacity);
     assert.equal(opacity, "1");
   }
+  await page.setViewportSize({ width: 320, height: 600 });
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "22px";
+  });
+  const heading = await page.locator("h1").boundingBox();
+  const message = await page.locator(".no-js").boundingBox();
+  assert.ok(
+    heading.y + heading.height <= message.y,
+    "Heading overlaps no-JS message",
+  );
   await page.close();
 }
 
@@ -72,6 +82,14 @@ async function checkOffline(page, html) {
 }
 
 async function checkWebGLFallback(page) {
+  await page.locator("canvas").dispatchEvent("webglcontextlost");
+  await page.waitForSelector("body.failed", {
+    state: "attached",
+    timeout: 2000,
+  });
+  await page.locator(".byline a").waitFor();
+  assert.equal(await page.locator("button:visible, canvas:visible").count(), 0);
+
   await page.addInitScript(() => {
     const getContext = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (type, ...args) {

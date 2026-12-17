@@ -20,9 +20,6 @@ const start = async () => {
   await loadFont();
   const panels = buildPanels();
   const scene = createScene(canvas, panels);
-  // a lost GPU context never draws again; the piece keeps no state, so reload once it's back
-  canvas.addEventListener("webglcontextlost", (e) => e.preventDefault());
-  canvas.addEventListener("webglcontextrestored", () => location.reload());
   const audio = createAudio(panels, config);
   const toggle = createSoundToggle(button, config.color.palette, (on) =>
     on ? audio.enable() : audio.disable(),
@@ -81,7 +78,8 @@ const start = async () => {
   document.body.classList.add("ready");
   addEventListener("resize", resize);
   gsap.ticker.add(tick);
-  gsap.matchMedia().add("(prefers-reduced-motion: reduce)", (ctx) => {
+  const media = gsap.matchMedia();
+  media.add("(prefers-reduced-motion: reduce)", (ctx) => {
     reduced = true;
     pointer.setReduced(true);
     intro?.progress(1).kill();
@@ -98,17 +96,33 @@ const start = async () => {
       showToggle();
     };
   });
+  canvas.addEventListener("webglcontextlost", (event) => {
+    event.preventDefault();
+    gsap.ticker.remove(tick);
+    removeEventListener("resize", resize);
+    observer.kill();
+    media.revert();
+    intro?.kill();
+    pointer.setReduced(true);
+    toggle.turnOff();
+    showFallback();
+  });
+  canvas.addEventListener("webglcontextrestored", () => location.reload());
   if (!reduced) {
     intro = playIntro(panels, scene.setRise);
     void intro.then(showToggle);
   }
 };
 
-void start().catch((error: unknown) => {
+const showFallback = () => {
   document.body.classList.remove("ready");
   document.body.classList.add("failed");
-  if (byline) gsap.set(byline, { autoAlpha: 1 });
-  if (button) gsap.set(button, { autoAlpha: 0 });
+  if (byline) gsap.set(byline, { autoAlpha: 1, overwrite: true });
+  if (button) gsap.set(button, { autoAlpha: 0, overwrite: true });
+};
+
+void start().catch((error: unknown) => {
+  showFallback();
   console.error("Artwork unavailable", error);
 });
 

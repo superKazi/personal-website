@@ -173,11 +173,16 @@ export const createSoundToggle = (
     }
   };
   button.addEventListener("click", () => {
-    globalThis.goatcounter?.count({
-      path: `sound-${toggleState.on ? "off" : "on"}`,
-      event: true,
-    });
-    void dispatch({ type: "request", on: !toggleState.on });
+    const on = !toggleState.on;
+    void dispatch({ type: "request", on });
+    try {
+      globalThis.goatcounter?.count({
+        path: `sound-${on ? "on" : "off"}`,
+        event: true,
+      });
+    } catch (error) {
+      console.error("Sound event not counted", error);
+    }
   });
 
   return {
@@ -195,6 +200,7 @@ export const createSoundToggle = (
     isOn: () => toggleState.on,
     turnOff: () => {
       if (toggleState.on) void dispatch({ type: "request", on: false });
+      else if (toggleState.retry) void dispatch({ type: "clear-retry" });
     },
   };
 };

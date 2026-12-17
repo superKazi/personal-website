@@ -24,8 +24,9 @@ const tap = () => {
   const code = `registerProcessor("tap", class extends AudioWorkletProcessor {
     buf = new Float32Array(1024);
     n = 0;
-    process([input]) {
-      for (const v of input[0] ?? []) {
+    process([input], [output]) {
+      // Firefox supplies no input channels during silence. The output starts zero-filled.
+      for (const v of input[0] ?? output[0]) {
         this.buf[this.n++] = v;
         if (this.n === this.buf.length) {
           this.port.postMessage(this.buf, [this.buf.buffer]);
@@ -48,12 +49,14 @@ const tap = () => {
       const source = this;
       ctx.__tapped = true;
       s.contexts.push(ctx);
+      s.blocks = [];
       const url = URL.createObjectURL(
         new Blob([code], { type: "text/javascript" }),
       );
       void ctx.audioWorklet.addModule(url).then(() => {
         const node = new AudioWorkletNode(ctx, "tap");
         node.port.onmessage = (e) => {
+          if (ctx !== s.contexts.at(-1)) return;
           s.running = ctx.state === "running";
           s.rate = ctx.sampleRate;
           if (s.blocks.length < 560) s.blocks.push(e.data);
@@ -177,14 +180,18 @@ const check = async (engine, name, url) => {
       null,
       { timeout: 5000 },
     );
-    await page.evaluate(() => {
-      window.__audioCheck.blocks = [];
-    });
     await toggle.click();
     await page.waitForFunction(
       () => window.__audioCheck.contexts.at(-1).state === "running",
     );
-    await page.waitForTimeout(300);
+    await page.waitForFunction(
+      () => {
+        const { blocks, rate } = window.__audioCheck;
+        return blocks.length * 1024 >= rate * 0.3;
+      },
+      null,
+      { timeout: 5000 },
+    );
     const replay = await page.evaluate(() =>
       window.__audioCheck.blocks.reduce(
         (peak, block) =>
@@ -198,10 +205,16 @@ const check = async (engine, name, url) => {
     await page.mouse.move(300, 620);
     await page.mouse.move(500, 490, { steps: 15 });
     await page.waitForTimeout(500);
+    const audible = await page.evaluate(() =>
+      window.__audioCheck.blocks.some((block) =>
+        block.some((sample) => Math.abs(sample) > 0.001),
+      ),
+    );
     const before = await page.evaluate(() => window.__audioCheck.starts);
     await page.setViewportSize({ width: 1100, height: 800 });
     await page.waitForTimeout(500);
     const failures = [
+      !audible && "no Chimes recorded after unmuting",
       (await page.evaluate(() => window.__audioCheck.starts)) !== before &&
         "resizing under a resting pointer played Chimes",
       !(replay < 0.001) &&

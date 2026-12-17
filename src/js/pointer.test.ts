@@ -86,6 +86,34 @@ void test("reduced motion stops a sweep, ignores the pointer and hides the butto
   assert.equal(pointer.now()?.source, "pointer");
 });
 
+for (const betweenTicks of [false, true]) {
+  void test(`release preserves a swipe ${betweenTicks ? "between ticks" : "across ticks"} exactly once`, (t) => {
+    const { pointer, frame } = setup(t, [250, 0]);
+    pointer.track(1, 0);
+    if (!betweenTicks) frame();
+    pointer.track(17, 0);
+    pointer.leave();
+    if (betweenTicks) assert.deepEqual(frame(), []);
+    // Odd Panels have a hole at the pointer's height.
+    assert.deepEqual(
+      frame().map((c) => c.panel),
+      [2, 4],
+    );
+    assert.equal(pointer.now(), null);
+  });
+}
+
+void test("a new gesture just after release does not cross the gap", (t) => {
+  const { pointer, frame } = setup(t);
+  pointer.track(1, 0);
+  frame();
+  pointer.track(9, 0);
+  pointer.leave();
+  assert.equal(frame().length, 1);
+  pointer.track(33, 0);
+  assert.deepEqual(frame(), []);
+});
+
 void test("pointer velocity is projected onto the word", (t) => {
   const { pointer } = setup(t, [250, 0]);
   assert.equal(pointer.now(), null);

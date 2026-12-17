@@ -15,6 +15,8 @@ export interface Pointer {
   readonly vx: number;
   /** what drives it; a hand-off between the two jumps, so it crosses nothing */
   readonly source: "pointer" | "keyboard";
+  /** A new press or entry can follow release without a blank frame. */
+  readonly startsGesture?: boolean;
 }
 
 type PanelLike = Pick<Panel, "x" | "pieces">;
@@ -216,7 +218,7 @@ export const step = (
   dt: number,
 ): Crossing[] => {
   const { cfg, depth } = r;
-  const prev = r.prev;
+  const prev = pointer?.startsGesture ? null : r.prev;
   r.changed = r.moving; // upload the final frame even when it settles
   if (!r.moving && !pointer && !prev) return [];
   if (
@@ -243,9 +245,30 @@ export const step = (
       ? crossed(r, prev, pointer, cfg, depth)
       : [];
 
-  const steps = Math.ceil(frame / SUBSTEP);
+  // Sample fast swipes within a push radius, bounded by the long-frame budget.
+  const travel =
+    crossings.length && pointer && prev && cfg.radius > 0
+      ? Math.abs(pointer.x - prev.x) / cfg.radius
+      : 0;
+  const steps =
+    frame > 0
+      ? Math.ceil(Math.max(frame / SUBSTEP, Math.min(travel, MAX_DT / SUBSTEP)))
+      : 0;
   const h = steps ? frame / steps : 0;
-  for (let s = 0; s < steps; s++) substep(r, pointer, cfg, depth, h);
+  for (let s = 0; s < steps; s++) {
+    // Follow the same path as crossings rather than pushing only at the endpoint.
+    const t = (s + 1) / steps;
+    const sample =
+      pointer && prev?.source === pointer.source && t < 1
+        ? {
+            ...pointer,
+            x: prev.x + (pointer.x - prev.x) * t,
+            y: prev.y + (pointer.y - prev.y) * t,
+            z: prev.z + (pointer.z - prev.z) * t,
+          }
+        : pointer;
+    substep(r, sample, cfg, depth, h);
+  }
 
   const threshold = r.speed === 0 ? REST : 0;
   const moving = r.angle.some(

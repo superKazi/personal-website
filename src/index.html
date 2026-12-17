@@ -115,10 +115,13 @@
         font-weight: normal;
       }
 
-      h1 {
+      .fallback {
         position: fixed;
         inset: 40% 1rem auto;
         text-align: center;
+      }
+
+      h1 {
         font-weight: 700;
         font-size: 2rem;
         color: #cecdc3;
@@ -140,9 +143,7 @@
       }
 
       .no-js {
-        position: fixed;
-        inset: calc(40% + 3rem) 1rem auto;
-        text-align: center;
+        margin-block-start: 0.5rem;
         font-size: 0.875rem;
         font-weight: 500;
         color: #878580;
@@ -452,8 +453,10 @@
     <link rel="manifest" href="./manifest.webmanifest" />
   </head>
   <body>
-    <h1>Kazi Elman Awal</h1>
-    <noscript><p class="no-js">This piece needs JavaScript</p></noscript>
+    <div class="fallback">
+      <h1>Kazi Elman Awal</h1>
+      <noscript><p class="no-js">This piece needs JavaScript</p></noscript>
+    </div>
     <div class="loading" aria-hidden="true">
       <div class="loading-mark">
         <svg viewBox="0 0 5.02 8.9">

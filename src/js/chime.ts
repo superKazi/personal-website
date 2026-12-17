@@ -70,14 +70,14 @@ const MIN_GAP = 0.012;
 export const planChimes = (
   previous: Readonly<ChimeState>,
   {
-    lengths,
+    panelNotes,
     crossings,
     now,
     frameDuration,
     available,
     settings,
   }: Readonly<{
-    lengths: readonly number[];
+    panelNotes: readonly number[];
     crossings: readonly { panel: number; speed: number }[];
     now: number;
     frameDuration: number;
@@ -89,15 +89,8 @@ export const planChimes = (
   const chimes: PlannedChime[] = [];
   const releases: VoiceRelease[] = [];
   const expired: number[] = [];
-  const shortest = Math.min(...lengths);
-  const longest = Math.max(...lengths);
   crossings.forEach((crossing, i) => {
-    const note = noteForLength(
-      lengths[crossing.panel],
-      shortest,
-      longest,
-      settings.notes,
-    );
+    const note = panelNotes[crossing.panel];
     const target = Math.min(
       1,
       Math.max(
@@ -145,9 +138,10 @@ export const planChimes = (
  * A Panel's note from its length, like a real chime: the longest rings the root,
  * the shortest `notes - 1` steps up the scale.
  */
-const noteForLength = (
-  length: number,
-  min: number,
-  max: number,
-  notes: number,
-) => (max > min ? Math.round(((max - length) / (max - min)) * (notes - 1)) : 0);
+export const notesForLengths = (lengths: readonly number[], notes: number) => {
+  const min = Math.min(...lengths);
+  const max = Math.max(...lengths);
+  return lengths.map((length) =>
+    max > min ? Math.round(((max - length) / (max - min)) * (notes - 1)) : 0,
+  );
+};

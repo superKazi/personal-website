@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { config } from "./config.ts";
-import { freshChimeState, planChimes } from "./chime.ts";
+import { freshChimeState, notesForLengths, planChimes } from "./chime.ts";
 
 const settings = {
   ...config.chime,
@@ -12,7 +12,7 @@ const settings = {
 
 void test("plans Panel pitches, smoothed strengths and Chimes spread across a frame", () => {
   const plan = planChimes(freshChimeState(), {
-    lengths: [1, 0.75, 0.5],
+    panelNotes: notesForLengths([1, 0.75, 0.5], settings.notes),
     crossings: [
       { panel: 0, speed: -1 },
       { panel: 1, speed: 5 },
@@ -47,7 +47,7 @@ void test("plans Panel pitches, smoothed strengths and Chimes spread across a fr
 
 void test("gap-rejected crossings smooth strength without producing feedback", () => {
   const input = {
-    lengths: [1, 0.875, 0.75, 0.625, 0.5],
+    panelNotes: notesForLengths([1, 0.875, 0.75, 0.625, 0.5], settings.notes),
     crossings: [0, 1, 2, 3, 4].map((panel) => ({ panel, speed: 10 })),
     now: 0,
     frameDuration: 0.021,
@@ -84,7 +84,7 @@ void test("gap-rejected crossings smooth strength without producing feedback", (
 
 void test("the 12 ms minimum gap rejects closer Chimes and admits later ones", () => {
   const input = {
-    lengths: [1],
+    panelNotes: notesForLengths([1], settings.notes),
     crossings: [{ panel: 0, speed: 10 }],
     frameDuration: 0.016,
     available: true,
@@ -114,7 +114,7 @@ void test("the 12 ms minimum gap rejects closer Chimes and admits later ones", (
 
 void test("unavailable playback returns no feedback but preserves strike smoothing", () => {
   const input = {
-    lengths: [1],
+    panelNotes: notesForLengths([1], settings.notes),
     crossings: [{ panel: 0, speed: 10 }],
     now: 0,
     frameDuration: 0.016,
@@ -146,7 +146,7 @@ void test("equal lengths share the root and reversed crossings retain travel ord
   };
   const equal = planChimes(freshChimeState(), {
     ...input,
-    lengths: [0.75, 0.75],
+    panelNotes: notesForLengths([0.75, 0.75], settings.notes),
     crossings: [
       { panel: 0, speed: 10 },
       { panel: 1, speed: 10 },
@@ -162,7 +162,7 @@ void test("equal lengths share the root and reversed crossings retain travel ord
 
   const reversed = planChimes(freshChimeState(), {
     ...input,
-    lengths: [1, 0.75, 0.5],
+    panelNotes: notesForLengths([1, 0.75, 0.5], settings.notes),
     crossings: [
       { panel: 2, speed: 10 },
       { panel: 1, speed: 10 },
@@ -186,7 +186,7 @@ void test("a fresh session has no timing, strength or voice history", () => {
 
 void test("repeated pitches give way before the oldest voice at capacity", () => {
   const input = {
-    lengths: [1, 0.875, 0.75, 0.625, 0.5],
+    panelNotes: notesForLengths([1, 0.875, 0.75, 0.625, 0.5], settings.notes),
     now: 0,
     frameDuration: 0.4,
     available: true,
@@ -235,7 +235,7 @@ void test("repeated pitches give way before the oldest voice at capacity", () =>
 
 void test("expired voices disappear without a release", () => {
   const input = {
-    lengths: [1],
+    panelNotes: notesForLengths([1], settings.notes),
     crossings: [{ panel: 0, speed: 10 }],
     now: 0,
     frameDuration: 0.016,

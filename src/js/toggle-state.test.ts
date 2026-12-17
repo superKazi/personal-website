@@ -8,25 +8,11 @@ void test("starts off and requests optimistic on and off changes in order", () =
 
   const on = transitionToggle(initial, { type: "request", on: true });
   assert.deepEqual(on.nextState, { on: true, request: 1, retry: false });
-  assert.equal(on.change, true);
+  assert.equal(on.audioChange, true);
 
   const off = transitionToggle(on.nextState, { type: "request", on: false });
   assert.deepEqual(off.nextState, { on: false, request: 2, retry: false });
-  assert.equal(off.change, false);
-});
-
-void test("successful activation preserves optimistic feedback without more effects", () => {
-  const activation = transitionToggle(freshToggleState(), {
-    type: "request",
-    on: true,
-  });
-  const success = transitionToggle(activation.nextState, {
-    type: "success",
-    request: activation.nextState.request,
-  });
-  assert.deepEqual(success.nextState, activation.nextState);
-  assert.equal(success.change, undefined);
-  assert.equal(success.failed, undefined);
+  assert.equal(off.audioChange, false);
 });
 
 void test("activation failure rolls back, requests cleanup and supports retry", () => {
@@ -44,7 +30,7 @@ void test("activation failure rolls back, requests cleanup and supports retry", 
     request: 1,
     retry: true,
   });
-  assert.equal(failure.change, false);
+  assert.equal(failure.audioChange, false);
   assert.equal(failure.failed, "activation");
 
   const retry = transitionToggle(failure.nextState, {
@@ -52,7 +38,7 @@ void test("activation failure rolls back, requests cleanup and supports retry", 
     on: true,
   });
   assert.deepEqual(retry.nextState, { on: true, request: 2, retry: false });
-  assert.equal(retry.change, true);
+  assert.equal(retry.audioChange, true);
   assert.equal(retry.failed, undefined);
 });
 
@@ -70,7 +56,7 @@ void test("rapid on/off/on ignores late results from superseded requests", () =>
     on: true,
   });
   assert.deepEqual(
-    [first.change, second.change, latest.change],
+    [first.audioChange, second.audioChange, latest.audioChange],
     [true, false, true],
   );
   assert.deepEqual(latest.nextState, { on: true, request: 3, retry: false });
@@ -81,7 +67,7 @@ void test("rapid on/off/on ignores late results from superseded requests", () =>
   ] as const) {
     const stale = transitionToggle(latest.nextState, event);
     assert.deepEqual(stale.nextState, latest.nextState);
-    assert.equal(stale.change, undefined);
+    assert.equal(stale.audioChange, undefined);
     assert.equal(stale.failed, undefined);
   }
 });
@@ -102,7 +88,7 @@ void test("shutdown failure stays off without retry feedback or another change",
     request: 2,
     retry: false,
   });
-  assert.equal(failure.change, undefined);
+  assert.equal(failure.audioChange, undefined);
   assert.equal(failure.failed, "shutdown");
 });
 
@@ -122,7 +108,7 @@ void test("retry status expires as a plain transition", () => {
     request: 1,
     retry: false,
   });
-  assert.equal(expired.change, undefined);
+  assert.equal(expired.audioChange, undefined);
   assert.equal(expired.failed, undefined);
 });
 
@@ -140,7 +126,7 @@ void test("forced off immediately supersedes pending activation", () => {
     request: 2,
     retry: false,
   });
-  assert.equal(forcedOff.change, false);
+  assert.equal(forcedOff.audioChange, false);
 
   const late = transitionToggle(forcedOff.nextState, {
     type: "failure",

@@ -10,15 +10,14 @@ export const freshToggleState = (): ToggleState => ({
   retry: false,
 });
 
-type ToggleEvent =
+export type ToggleEvent =
   | Readonly<{ type: "request"; on: boolean }>
   | Readonly<{ type: "failure"; request: number; on: boolean }>
-  | Readonly<{ type: "success"; request: number }>
   | Readonly<{ type: "clear-retry" }>;
 
 interface ToggleResult {
   readonly nextState: ToggleState;
-  readonly change: boolean | undefined;
+  readonly audioChange: boolean | undefined;
   readonly failed: "activation" | "shutdown" | undefined;
 }
 
@@ -31,23 +30,21 @@ export const transitionToggle = (
     const request = previous.request + 1;
     return {
       nextState: { on: event.on, request, retry: false },
-      change: event.on,
+      audioChange: event.on,
       failed: undefined,
     };
   }
-  if (event.type === "success")
-    return { nextState: previous, change: undefined, failed: undefined };
   if (event.type === "clear-retry")
     return {
       nextState: { ...previous, retry: false },
-      change: undefined,
+      audioChange: undefined,
       failed: undefined,
     };
   if (event.request !== previous.request)
-    return { nextState: previous, change: undefined, failed: undefined };
+    return { nextState: previous, audioChange: undefined, failed: undefined };
   return {
     nextState: { ...previous, on: false, retry: event.on },
-    change: event.on ? false : undefined,
+    audioChange: event.on ? false : undefined,
     failed: event.on ? "activation" : "shutdown",
   };
 };

@@ -1,5 +1,5 @@
 import { gsap } from "gsap";
-import { freshToggleState, transitionToggle } from "./toggle-state.ts";
+import { freshToggleState, type ToggleEvent, transitionToggle } from "./toggle-state.ts";
 
 type Axis = readonly [number, number, number];
 
@@ -137,53 +137,38 @@ export const createSoundToggle = (
     if (!toggleState.on) ease(0);
   });
 
-  const showState = (next: boolean) => {
-    // The label states the action, so aria-pressed would announce the state twice.
-    if (label)
-      label.textContent = `Turn ${next ? "off" : "on"} audio experience`;
-    ease(next ? 1 : 0);
-  };
-  const setOn = async (next: boolean) => {
-    const requested = transitionToggle(toggleState, {
-      type: "request",
-      on: next,
-    });
-    toggleState = requested.nextState;
+  const dispatch = async (event: ToggleEvent, error?: unknown) => {
+    const { nextState, audioChange, failed } = transitionToggle(toggleState, event);
+    if (event.type === "failure") {
+      if (!failed) return;
+      console.error("Audio unavailable", error);
+    }
+    toggleState = nextState;
     clearTimeout(errorTimer);
-    status.textContent = "";
-    showState(toggleState.on);
-    if (requested.change === undefined) return;
-    const change = requested.change;
-    const request = toggleState.request;
+    status.textContent = nextState.retry ? "Audio couldn’t start. Try again." : "";
+    if (nextState.retry) {
+      errorTimer = setTimeout(() => {
+        void dispatch({ type: "clear-retry" });
+      }, 6000);
+    }
+    if (event.type !== "clear-retry") {
+      // The label states the action, so aria-pressed would announce the state twice.
+      if (label)
+        label.textContent = `Turn ${nextState.on ? "off" : "on"} audio experience`;
+      ease(nextState.on ? 1 : 0);
+    }
+    if (audioChange === undefined) return;
     try {
       // Invoke before awaiting so AudioContext.resume stays inside the user gesture.
-      await onChange(change);
-      toggleState = transitionToggle(toggleState, {
-        type: "success",
-        request,
-      }).nextState;
-    } catch (error) {
-      const failed = transitionToggle(toggleState, {
-        type: "failure",
-        request,
-        on: change,
-      });
-      if (!failed.failed) return;
-      toggleState = failed.nextState;
-      showState(toggleState.on);
-      console.error("Audio unavailable", error);
-      if (failed.change === undefined) return;
-      status.textContent = "Audio couldn’t start. Try again.";
-      errorTimer = setTimeout(() => {
-        toggleState = transitionToggle(toggleState, {
-          type: "clear-retry",
-        }).nextState;
-        status.textContent = "";
-      }, 6000);
-      try {
-        await onChange(failed.change);
-      } catch (error) {
-        console.error("Audio unavailable", error);
+      await onChange(audioChange);
+    } catch (cause) {
+      if (event.type === "request") {
+        await dispatch(
+          { type: "failure", request: nextState.request, on: audioChange },
+          cause,
+        );
+      } else {
+        console.error("Audio unavailable", cause);
       }
     }
   };
@@ -192,7 +177,7 @@ export const createSoundToggle = (
       path: `sound-${toggleState.on ? "off" : "on"}`,
       event: true,
     });
-    void setOn(!toggleState.on);
+    void dispatch({ type: "request", on: !toggleState.on });
   });
 
   return {
@@ -209,7 +194,7 @@ export const createSoundToggle = (
     bump,
     isOn: () => toggleState.on,
     turnOff: () => {
-      if (toggleState.on) void setOn(false);
+      if (toggleState.on) void dispatch({ type: "request", on: false });
     },
   };
 };

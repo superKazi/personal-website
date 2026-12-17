@@ -247,13 +247,12 @@ export const step = (
   const h = steps ? frame / steps : 0;
   for (let s = 0; s < steps; s++) substep(r, pointer, cfg, depth, h);
 
-  const energy = Math.max(
-    0,
-    ...Array.from(r.angle, (a, i) =>
-      Math.max(Math.abs(a), Math.abs(r.velocity[i])),
-    ),
+  const threshold = r.speed === 0 ? REST : 0;
+  const moving = r.angle.some(
+    (angle, i) =>
+      Math.abs(angle) > threshold || Math.abs(r.velocity[i]) > threshold,
   );
-  if (energy > REST || (energy > 0 && r.speed !== 0)) r.moving = true;
+  if (moving) r.moving = true;
   else {
     r.angle.fill(0);
     r.velocity.fill(0);

@@ -88,6 +88,7 @@ export const planChimes = (
   const nextState = { ...previous, voices: [...previous.voices] };
   const chimes: PlannedChime[] = [];
   const releases: VoiceRelease[] = [];
+  const expired: number[] = [];
   const shortest = Math.min(...lengths);
   const longest = Math.max(...lengths);
   crossings.forEach((crossing, i) => {
@@ -112,6 +113,9 @@ export const planChimes = (
     const start = now + LOOKAHEAD + (i / crossings.length) * frameDuration;
     if (start - nextState.lastStart < MIN_GAP) return;
     nextState.lastStart = start;
+    nextState.voices.forEach((voice) => {
+      if (voice.end <= now) expired.push(voice.voice);
+    });
     nextState.voices = nextState.voices.filter((voice) => voice.end > now);
     const same = nextState.voices.findIndex((voice) => voice.note === note);
     if (same >= 0) {
@@ -134,7 +138,7 @@ export const planChimes = (
       scalePosition: note / Math.max(1, settings.notes - 1),
     });
   });
-  return { nextState, chimes, releases };
+  return { nextState, chimes, releases, expired };
 };
 
 /**

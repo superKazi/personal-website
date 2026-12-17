@@ -154,6 +154,7 @@ export const createAudio = (
       if (released) silence(released, at);
       voices.delete(voice);
     });
+    plan.expired.forEach((voice) => voices.delete(voice));
     return feedback;
   };
 

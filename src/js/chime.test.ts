@@ -242,6 +242,7 @@ void test("expired voices disappear without a release", () => {
   assert.ok(Math.abs(first.nextState.voices[0].end - 0.195) < 1e-9);
   const next = planChimes(first.nextState, { ...input, now: 0.2 });
   assert.deepEqual(next.releases, []);
+  assert.deepEqual(next.expired, [0]);
   assert.deepEqual(
     next.nextState.voices.map(({ voice }) => voice),
     [1],

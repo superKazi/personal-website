@@ -18,20 +18,20 @@ export const frequency = (n: number, root: number) => {
   return root * 2 ** (semitone / 12);
 };
 
-export interface ChimeVoice {
+interface ChimeVoice {
   readonly voiceId: number;
   readonly note: number;
   readonly end: number;
 }
 
-export interface ChimeState {
+interface ChimeState {
   readonly voices: readonly ChimeVoice[];
   readonly lastStart: number;
   readonly strike: number;
   readonly nextVoiceId: number;
 }
 
-export interface ChimeSettings {
+interface ChimeSettings {
   readonly notes: number;
   readonly minSpeed: number;
   readonly maxSpeed: number;
@@ -49,7 +49,7 @@ export interface PlannedChime {
   readonly scalePosition: number;
 }
 
-export interface VoiceRelease {
+interface VoiceRelease {
   readonly voiceId: number;
   readonly at: number;
 }
@@ -145,7 +145,7 @@ export const planChimes = (
  * A Panel's note from its length, like a real chime: the longest rings the root,
  * the shortest `notes - 1` steps up the scale.
  */
-export const noteForLength = (
+const noteForLength = (
   length: number,
   min: number,
   max: number,

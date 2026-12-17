@@ -1,4 +1,4 @@
-export interface ToggleState {
+interface ToggleState {
   readonly on: boolean;
   readonly request: number;
   readonly retry: boolean;

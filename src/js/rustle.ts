@@ -44,7 +44,7 @@ export const createRustle = (
   depth,
 });
 
-export type Rustle = ReturnType<typeof createRustle>;
+type Rustle = ReturnType<typeof createRustle>;
 
 /** Reframing the word under a resting pointer isn't a swipe. */
 // eslint-disable-next-line functional/prefer-immutable-types

@@ -2,6 +2,7 @@ import {
   BAMBOO,
   freshChimeState,
   frequency,
+  notesForLengths,
   planChimes,
   type PlannedChime,
 } from "./chime.ts";
@@ -34,7 +35,10 @@ export const createAudio = (
   const voices = new Map<number, Voice>();
   // eslint-disable-next-line functional/no-let
   let chimeState = freshChimeState();
-  const lengths = panels.map((p) => p.length);
+  const panelNotes = notesForLengths(
+    panels.map((p) => p.length),
+    c.notes,
+  );
 
   /** A soft room: decaying stereo noise as a reverb impulse, no audio files. */
   const room = (c: AudioContext, seconds: number) => {
@@ -130,7 +134,7 @@ export const createAudio = (
     if (!enabled) return [];
     const available = Boolean(ctx && dry && wet && ctx.state === "running");
     const plan = planChimes(chimeState, {
-      lengths,
+      panelNotes,
       crossings,
       now: ctx?.currentTime ?? 0,
       frameDuration: dt,

@@ -3,7 +3,8 @@ import { config } from "./config.ts";
 import type { Panel } from "./panel.ts";
 import type { Pointer } from "./rustle.ts";
 
-type Ray = Omit<Pointer, "vx" | "source">;
+type Point = Readonly<{ x: number; y: number }>;
+type Ray = Omit<Pointer, "vx" | "source" | "startsGesture">;
 
 const SWEEP_SECONDS = 1.4;
 
@@ -26,7 +27,11 @@ export const createPointer = ({
   velocity: () => readonly [number, number];
 }>) => {
   // eslint-disable-next-line functional/no-let
-  let client: Readonly<{ x: number; y: number }> | null = null;
+  let client: Point | null = null;
+  // eslint-disable-next-line functional/no-let
+  let start: Point | null = null;
+  // eslint-disable-next-line functional/no-let
+  let sample: "pending" | "read" | "released" = "read";
   // eslint-disable-next-line functional/no-let
   let keyboard: Pointer | null = null;
   // Rustle only counts crossings between frames from the same source, so the sweep reports
@@ -71,15 +76,24 @@ export const createPointer = ({
       return sweep;
     }
     if (!client) return null;
-    const ray = toWord(client.x, client.y);
+    // Even a swipe wholly between ticks needs both endpoints, in order.
+    const startsGesture = start !== null;
+    const point = start ?? client;
+    start = null;
+    if (point === client) {
+      if (sample === "released") client = null;
+      else sample = "read";
+    }
+    const ray = toWord(point.x, point.y);
     if (!ray) return null;
     const h = 0.01;
     const [vx, vy] = velocity();
-    const ahead = toWord(client.x + vx * h, client.y + vy * h);
+    const ahead = vx || vy ? toWord(point.x + vx * h, point.y + vy * h) : null;
     return {
       ...ray,
       vx: ahead ? (ahead.x - ray.x) / h : 0,
       source: "pointer",
+      startsGesture,
     };
   };
 
@@ -87,16 +101,21 @@ export const createPointer = ({
     now,
     /** The pointer is at this screen point. */
     track: (x: number, y: number) => {
-      client = reduced ? null : { x, y };
+      if (reduced) return;
+      const point = { x, y };
+      if (!client || sample === "released") start = point;
+      client = point;
+      sample = "pending";
     },
     /** The pointer lifted or left. */
     leave: () => {
-      client = null;
+      if (sample === "read" || keyboard) start = client = null;
+      sample = "released";
     },
     /** Reduced motion: no Rustle at all, and no button to start one. */
     setReduced: (on: boolean) => {
       reduced = on;
-      client = null;
+      start = client = null;
       if (keyboard) gsap.killTweensOf(keyboard);
       keyboard = null;
       if (button) button.hidden = on;

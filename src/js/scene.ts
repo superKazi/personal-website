@@ -268,12 +268,14 @@ void main() {
     -depth / 2,
   );
 
+  const inverse = new Mat4();
   const fit = () => {
     const { yaw: y, pitch: p, roll: r, padding } = config.view;
     yaw.rotation.y = rad(y);
     pitch.rotation.x = rad(p);
     roll.rotation.z = rad(r);
     roll.updateMatrixWorld();
+    inverse.inverse(center.worldMatrix);
 
     const { min, max } = bounds;
     const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((i) =>
@@ -355,13 +357,11 @@ void main() {
       return [v.x, -v.y, v.z] as const;
     });
 
-  const inverse = new Mat4();
   /** The pointer ray in word space (cap heights), anchored on the mid-depth plane. */
   const toWord = (clientX: number, clientY: number) => {
     const { left, right, top, bottom } = camera;
     const wx = left + (clientX / innerWidth) * (right - left);
     const wy = top - (clientY / innerHeight) * (top - bottom);
-    inverse.inverse(center.worldMatrix);
     const near = new Vec3(wx, wy, 0).applyMatrix4(inverse);
     const far = new Vec3(wx, wy, -1).applyMatrix4(inverse);
     const dz = far.z - near.z;

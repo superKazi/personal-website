@@ -116,6 +116,16 @@ void test("fast oblique sweeps report crossings in travel order", () => {
   }
 });
 
+void test("a fast oblique swipe bends the Panels it crosses between frames", () => {
+  for (const fps of [30, 60, 120]) {
+    const r = createRustle([0, 0.04, 0.08].map(panel), config);
+    const p = { ...ray, slopeY: 1, slopeZ: -1.428, vx: 0.8 * fps };
+    step(r, { ...p, x: -0.36 }, 1 / fps);
+    assert.equal(step(r, { ...p, x: 0.44 }, 1 / fps).length, 3);
+    assert.ok(r.angle.every((angle) => angle > 0));
+  }
+});
+
 void test("holes between panel pieces neither bend nor chime", () => {
   const r = createRustle(
     [

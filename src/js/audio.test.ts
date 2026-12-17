@@ -55,10 +55,6 @@ const setup = (
         ctx.state = "running";
         return Promise.resolve();
       },
-      suspend: () => {
-        ctx.state = "suspended";
-        return Promise.resolve();
-      },
       close: () => {
         ctx.state = "closed";
         return Promise.resolve();

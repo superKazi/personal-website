@@ -179,6 +179,36 @@ void test("user clicks count sound-on and sound-off events", (t) => {
   assert.deepEqual(paths, ["sound-on", "sound-off"]);
 });
 
+void test("analytics errors cannot block either Sound toggle action", (t) => {
+  t.mock.method(console, "error", () => {});
+  Object.assign(globalThis, {
+    goatcounter: {
+      count: () => {
+        // eslint-disable-next-line functional/no-throw-statements -- simulate a broken counter
+        throw new Error("analytics unavailable");
+      },
+    },
+  });
+  t.after(() => Reflect.deleteProperty(globalThis, "goatcounter"));
+  const { button, toggle } = setup(t, () => Promise.resolve());
+  button.click();
+  assert.equal(toggle.isOn(), true);
+  button.click();
+  assert.equal(toggle.isOn(), false);
+});
+
+void test("forcing sound off clears a failed activation's retry message", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const { button, toggle, status } = setup(t, (on) =>
+    on ? Promise.reject(new Error("blocked")) : Promise.resolve(),
+  );
+  button.click();
+  await setImmediate();
+  assert.notEqual(status().textContent, "");
+  toggle.turnOff();
+  assert.equal(status().textContent, "");
+});
+
 void test("each failed activation gets a fresh six-second retry status", async (t) => {
   t.mock.method(console, "error", () => {});
   const { button, status } = setup(t, (on) =>

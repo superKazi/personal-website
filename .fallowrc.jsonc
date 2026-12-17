@@ -1,0 +1,7 @@
+{
+  "health": {
+    // Automate regressions that are hard to catch by hand, like Chime timing.
+    // Judge how a Rustle feels by playing with the piece. Coverage isn't a target.
+    "maxCrap": 0
+  }
+}

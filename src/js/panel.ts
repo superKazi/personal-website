@@ -54,9 +54,7 @@ const rng = (seed: number) => {
 
 /** Filled vertical runs [top, bottom) in one pixel column. */
 const columnRuns = (
-  data: Uint8ClampedArray,
-  width: number,
-  height: number,
+  { data, width, height }: Readonly<PanelRaster>,
   x: number,
 ) => {
   const runs: [number, number][] = [];
@@ -76,7 +74,7 @@ const columnRuns = (
 
 /** Build ordered Panels from a known raster and color them in seeded runs. */
 export const generatePanels = (
-  { data, width, height }: Readonly<PanelRaster>,
+  raster: Readonly<PanelRaster>,
   { columns, cap, pad }: Readonly<PanelSampling>,
   color: Readonly<PanelColorSettings>,
 ): Panel[] => {
@@ -99,13 +97,11 @@ export const generatePanels = (
         current = pick(current);
         left = color.runMin + Math.floor(random() * span) - 1;
       }
-      const px = Math.min(width - 1, Math.round(x));
-      const pieces = columnRuns(data, width, height, px).map(
-        ([top, bottom]) => ({
-          y0: (pad + cap - bottom) / cap,
-          y1: (pad + cap - top) / cap,
-        }),
-      );
+      const px = Math.min(raster.width - 1, Math.round(x));
+      const pieces = columnRuns(raster, px).map(([top, bottom]) => ({
+        y0: (pad + cap - bottom) / cap,
+        y1: (pad + cap - top) / cap,
+      }));
       return {
         x: (x - pad) / cap,
         pieces,

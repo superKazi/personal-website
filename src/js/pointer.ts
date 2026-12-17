@@ -1,6 +1,6 @@
 import { gsap } from "gsap";
 import { config } from "./config.ts";
-import type { Panel } from "./panels.ts";
+import type { Panel } from "./panel.ts";
 import type { Pointer } from "./rustle.ts";
 
 type Ray = Omit<Pointer, "vx" | "source">;

@@ -1,5 +1,5 @@
 import type { Config } from "./config.ts";
-import type { Panel } from "./panels.ts";
+import type { Panel } from "./panel.ts";
 
 /**
  * The pointer as a ray through word space (cap heights): a point on the word's

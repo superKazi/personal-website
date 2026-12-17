@@ -12,7 +12,7 @@ import {
   Vec3,
 } from "ogl";
 import { config } from "./config.ts";
-import type { Panel } from "./panels.ts";
+import type { Panel } from "./panel.ts";
 
 const vertex = /* glsl */ `#version 300 es
 in vec2 uv;

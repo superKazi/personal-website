@@ -6,6 +6,7 @@ import {
   Plane,
   Program,
   Renderer,
+  RenderTarget,
   Transform,
   Triangle,
   Vec3,
@@ -188,19 +189,41 @@ export const createScene = (
     cullFace: false,
     uniforms,
   });
-  const ground = new Mesh(gl, {
-    geometry: new Triangle(gl),
-    program: new Program(gl, {
-      vertex: groundVertex,
-      fragment: groundFragment,
-      uniforms,
-      depthTest: false,
-      depthWrite: false,
-    }),
-    frustumCulled: false,
-    renderOrder: -1,
+  // Cache one texel per Grain cell, not per device pixel.
+  const grainTarget = new RenderTarget(gl, {
+    width: 1,
+    height: 1,
+    depth: false,
+    minFilter: gl.NEAREST,
   });
-  ground.setParent(roll);
+  const background = (
+    fragment: string,
+    extra: Readonly<Record<string, Readonly<{ value: unknown }>>>,
+  ) =>
+    new Mesh(gl, {
+      geometry: new Triangle(gl),
+      program: new Program(gl, {
+        vertex: groundVertex,
+        fragment,
+        uniforms: { ...uniforms, ...extra },
+        depthTest: false,
+        depthWrite: false,
+      }),
+      frustumCulled: false,
+      renderOrder: -1,
+    });
+  const grainPass = background(groundFragment, { uGrainSize: { value: 1 } });
+  background(
+    `#version 300 es
+precision highp float;
+uniform highp sampler2D uGrainTexture;
+uniform float uGrainSize;
+out vec4 fragColor;
+void main() {
+  fragColor = texelFetch(uGrainTexture, ivec2(gl_FragCoord.xy / uGrainSize), 0);
+}`,
+    { uGrainTexture: { value: grainTarget.texture } },
+  ).setParent(roll);
 
   // one instance per piece; a Panel's pieces share its x, color and motion
   const owner = panels.flatMap((p, i) => p.pieces.map(() => i));
@@ -281,6 +304,11 @@ export const createScene = (
     renderer.setSize(innerWidth, innerHeight);
     uniforms.uEdgeWidth.value = config.color.edgeWidth * renderer.dpr;
     uniforms.uGrainSize.value = config.grain.size * renderer.dpr;
+    grainTarget.setSize(
+      Math.ceil(gl.canvas.width / uniforms.uGrainSize.value),
+      Math.ceil(gl.canvas.height / uniforms.uGrainSize.value),
+    );
+    uniforms.uGrainSeed.value = -1;
     fit();
   };
 
@@ -297,7 +325,11 @@ export const createScene = (
       dt * (reduced ? sway.reducedSpeed : sway.speed) * Math.PI * 2;
     // Grain re-rolls in steps, like a hand-made print, and holds still under reduced motion
     if (!reduced) grainClock += dt;
-    uniforms.uGrainSeed.value = Math.floor(grainClock * config.grain.fps);
+    const seed = Math.floor(grainClock * config.grain.fps);
+    if (seed !== uniforms.uGrainSeed.value) {
+      uniforms.uGrainSeed.value = seed;
+      renderer.render({ scene: grainPass, target: grainTarget });
+    }
     renderer.render({ scene: roll, camera });
   };
 
@@ -346,8 +378,6 @@ export const createScene = (
       slopeZ: flat ? 0 : dz / dx,
     };
   };
-
-  resize();
 
   return {
     resize,

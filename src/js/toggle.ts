@@ -123,7 +123,7 @@ export const createSoundToggle = (
       duration: 0.5,
       ease: "power2.inOut",
       overwrite: true,
-      onUpdate: draw,
+      onComplete: draw,
     });
 
   // hover Rustles the bars left to right and, while off, lets Panel colors peek through;

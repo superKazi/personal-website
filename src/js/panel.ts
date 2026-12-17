@@ -1,5 +1,5 @@
 /** One filled run of a Panel, y0..y1 tall in cap heights. */
-export interface Piece {
+interface Piece {
   readonly y0: number;
   readonly y1: number;
 }
@@ -16,20 +16,20 @@ export interface Panel {
 }
 
 /** RGBA pixels and their dimensions, read from the rasterizing shell. */
-export interface PanelRaster {
+interface PanelRaster {
   readonly data: Uint8ClampedArray;
   readonly width: number;
   readonly height: number;
 }
 
 /** Where and how to sample the raster, in pixels and cap heights. */
-export interface PanelSampling {
+interface PanelSampling {
   readonly columns: readonly number[];
   readonly cap: number;
   readonly pad: number;
 }
 
-export interface PanelColorSettings {
+interface PanelColorSettings {
   readonly seed: number;
   readonly runMin: number;
   readonly runMax: number;

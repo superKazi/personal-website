@@ -1,13 +1,17 @@
-import { BAMBOO, frequency, noteForLength } from "./chime.ts";
+import {
+  BAMBOO,
+  freshChimeState,
+  frequency,
+  planChimes,
+  type PlannedChime,
+} from "./chime.ts";
 import type { Config } from "./config.ts";
 import type { Panel } from "./panel.ts";
 import type { Crossing } from "./rustle.ts";
 
 interface Voice {
-  readonly note: number;
   readonly gain: GainNode;
   readonly sources: readonly AudioScheduledSourceNode[];
-  readonly end: number;
 }
 
 /**
@@ -27,20 +31,10 @@ export const createAudio = (
   let dry: GainNode | undefined;
   // eslint-disable-next-line functional/no-let
   let wet: GainNode | undefined;
-  /** ringing voices, oldest first */
-  const voices: Voice[] = [];
+  const voices = new Map<number, Voice>();
   // eslint-disable-next-line functional/no-let
-  let lastStart = -Infinity;
-  // closer than this, separate Chimes blur together anyway; skipping them keeps the audio thread light
-  const MIN_GAP = 0.012;
-  // Firefox's clock runs in coarse steps, so "now" can already be past on the audio thread;
-  // a Chime scheduled there skips its attack and clicks, and dense clicks buzz
-  const LOOKAHEAD = 0.03;
-  // eslint-disable-next-line functional/no-let
-  let strike = 0;
+  let chimeState = freshChimeState();
   const lengths = panels.map((p) => p.length);
-  const shortest = Math.min(...lengths);
-  const longest = Math.max(...lengths);
 
   /** A soft room: decaying stereo noise as a reverb impulse, no audio files. */
   const room = (c: AudioContext, seconds: number) => {
@@ -84,34 +78,16 @@ export const createAudio = (
     });
   };
 
-  /** Drop voices that have finished, then make room: the same note, or else the oldest, gives way. */
-  const makeRoom = (note: number, t: number, now: number, max: number) => {
-    for (let i = voices.length - 1; i >= 0; i--)
-      if (voices[i].end <= now) voices.splice(i, 1);
-    const same = voices.findIndex((v) => v.note === note);
-    if (same >= 0) silence(voices.splice(same, 1)[0], t);
-    while (voices.length >= max) {
-      const oldest = voices.shift();
-      if (oldest) silence(oldest, t);
-    }
-  };
-
-  /**
-   * One Chime for `note` at `freq` Hz. `s` (0..1) is how hard it's struck:
-   * louder and brighter. Returns false if sound is off.
-   */
-  const chime = (note: number, freq: number, s: number, delay = 0) => {
-    if (!enabled || !ctx || !dry || !wet || ctx.state !== "running")
-      return false;
-    const t = ctx.currentTime + LOOKAHEAD + delay;
-
-    if (t - lastStart < MIN_GAP) return false;
-    lastStart = t;
-
-    makeRoom(note, t, ctx.currentTime, c.voices);
-
+  /** Create the live nodes for one accepted Chime. */
+  const chime = ({
+    voice,
+    note,
+    start: t,
+    end,
+    strength: s,
+  }: Readonly<PlannedChime>) => {
+    if (!ctx || !dry || !wet) return false;
     const ring = c.ring * BAMBOO.ring;
-    const end = t + c.strike + ring * 1.6;
     // each voice gets an equal share of the volume; the soft clipper handles rare pile-ups.
     // Every gain starts at its scheduled level, not the default 1: Safari sometimes plays a
     // new voice at that default, ~16x too loud (`pnpm run audio-check webkit` catches it).
@@ -126,6 +102,7 @@ export const createAudio = (
     gain.connect(wet);
 
     const total = BAMBOO.levels.reduce((a, b) => a + b, 0);
+    const freq = frequency(note, c.root);
     const sources = BAMBOO.ratios.map((ratio, i) => {
       const osc = new OscillatorNode(ctx as AudioContext, {
         // a few cents of random detune keeps repeated notes alive
@@ -144,37 +121,40 @@ export const createAudio = (
       return osc;
     });
 
-    voices.push({ note, gain, sources, end });
+    voices.set(voice, { gain, sources });
     return true;
   };
 
   /** Accepted Chimes only: the caller can draw feedback without knowing playback policy. */
   const play = (crossings: readonly Crossing[], dt: number) => {
     if (!enabled) return [];
-    return crossings.flatMap((crossing, i) => {
-      const note = noteForLength(
-        lengths[crossing.panel],
-        shortest,
-        longest,
-        c.notes,
-      );
-      const target = Math.min(
-        1,
-        Math.max(0, (crossing.speed - c.minSpeed) / (c.maxSpeed - c.minSpeed)),
-      );
-      // Uneven pointer events can spike one crossing's speed; follow it over a few Chimes to even out loudness and brightness.
-      strike += (target - strike) * 0.25;
-      const strength = strike;
-      // Spread a frame's Chimes into a run, preserving Rustle's travel order.
-      return chime(
-        note,
-        frequency(note, c.root),
-        strength,
-        (i / crossings.length) * dt,
-      )
-        ? [{ strength, scalePosition: note / Math.max(1, c.notes - 1) }]
-        : [];
+    const available = Boolean(ctx && dry && wet && ctx.state === "running");
+    const plan = planChimes(chimeState, {
+      lengths,
+      crossings,
+      now: ctx?.currentTime ?? 0,
+      frameDuration: dt,
+      available,
+      settings: c,
     });
+    chimeState = plan.nextState;
+    if (!available) return [];
+    const feedback = plan.chimes.flatMap((planned) =>
+      chime(planned)
+        ? [
+            {
+              strength: planned.strength,
+              scalePosition: planned.scalePosition,
+            },
+          ]
+        : [],
+    );
+    plan.releases.forEach(({ voice, at }) => {
+      const released = voices.get(voice);
+      if (released) silence(released, at);
+      voices.delete(voice);
+    });
+    return feedback;
   };
 
   const enable = async () => {
@@ -197,9 +177,8 @@ export const createAudio = (
     const closing = ctx;
     // Suspending freezes ringing notes and reverb, so a later resume would replay them.
     ctx = dry = wet = undefined;
-    voices.length = 0;
-    lastStart = -Infinity;
-    strike = 0;
+    voices.clear();
+    chimeState = freshChimeState();
     await closing?.close();
   };
 

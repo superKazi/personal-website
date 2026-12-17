@@ -139,10 +139,9 @@ export const createSoundToggle = (
 
   const dispatch = async (event: ToggleEvent, error?: unknown) => {
     const { nextState, audioChange, failed } = transitionToggle(toggleState, event);
-    if (event.type === "failure") {
-      if (!failed) return;
-      console.error("Audio unavailable", error);
-    }
+    if (event.type === "failure" && !failed) return;
+    if (failed) console.error("Audio unavailable", error);
+
     toggleState = nextState;
     clearTimeout(errorTimer);
     status.textContent = nextState.retry ? "Audio couldn’t start. Try again." : "";
@@ -151,12 +150,13 @@ export const createSoundToggle = (
         void dispatch({ type: "clear-retry" });
       }, 6000);
     }
-    if (event.type !== "clear-retry") {
-      // The label states the action, so aria-pressed would announce the state twice.
-      if (label)
-        label.textContent = `Turn ${nextState.on ? "off" : "on"} audio experience`;
-      ease(nextState.on ? 1 : 0);
-    }
+    if (event.type === "clear-retry") return;
+
+    // The label states the action, so aria-pressed would announce the state twice.
+    if (label)
+      label.textContent = `Turn ${nextState.on ? "off" : "on"} audio experience`;
+    ease(nextState.on ? 1 : 0);
+
     if (audioChange === undefined) return;
     try {
       // Invoke before awaiting so AudioContext.resume stays inside the user gesture.

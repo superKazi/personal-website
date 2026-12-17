@@ -19,7 +19,7 @@ export const frequency = (n: number, root: number) => {
 };
 
 export interface ChimeVoice {
-  readonly voice: number;
+  readonly voiceId: number;
   readonly note: number;
   readonly end: number;
 }
@@ -28,7 +28,7 @@ export interface ChimeState {
   readonly voices: readonly ChimeVoice[];
   readonly lastStart: number;
   readonly strike: number;
-  readonly nextVoice: number;
+  readonly nextVoiceId: number;
 }
 
 export interface ChimeSettings {
@@ -41,7 +41,7 @@ export interface ChimeSettings {
 }
 
 export interface PlannedChime {
-  readonly voice: number;
+  readonly voiceId: number;
   readonly note: number;
   readonly start: number;
   readonly end: number;
@@ -50,7 +50,7 @@ export interface PlannedChime {
 }
 
 export interface VoiceRelease {
-  readonly voice: number;
+  readonly voiceId: number;
   readonly at: number;
 }
 
@@ -58,7 +58,7 @@ export const freshChimeState = (): ChimeState => ({
   voices: [],
   lastStart: -Infinity,
   strike: 0,
-  nextVoice: 0,
+  nextVoiceId: 0,
 });
 
 // Firefox's coarse clock can make a Chime due now already late on the audio thread.
@@ -114,23 +114,23 @@ export const planChimes = (
     if (start - nextState.lastStart < MIN_GAP) return;
     nextState.lastStart = start;
     nextState.voices.forEach((voice) => {
-      if (voice.end <= now) expired.push(voice.voice);
+      if (voice.end <= now) expired.push(voice.voiceId);
     });
     nextState.voices = nextState.voices.filter((voice) => voice.end > now);
     const same = nextState.voices.findIndex((voice) => voice.note === note);
     if (same >= 0) {
       const replaced = nextState.voices.splice(same, 1)[0];
-      releases.push({ voice: replaced.voice, at: start });
+      releases.push({ voiceId: replaced.voiceId, at: start });
     }
     while (nextState.voices.length >= settings.voices) {
       const oldest = nextState.voices.shift();
-      if (oldest) releases.push({ voice: oldest.voice, at: start });
+      if (oldest) releases.push({ voiceId: oldest.voiceId, at: start });
     }
-    const voice = nextState.nextVoice++;
+    const voiceId = nextState.nextVoiceId++;
     const end = start + settings.strike + settings.ring * BAMBOO.ring * 1.6;
-    nextState.voices.push({ voice, note, end });
+    nextState.voices.push({ voiceId, note, end });
     chimes.push({
-      voice,
+      voiceId,
       note,
       start,
       end,

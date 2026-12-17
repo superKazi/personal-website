@@ -16,7 +16,9 @@ Reduced motion: `await page.emulateMedia({ reducedMotion: "reduce" })`, and call
 
 ## Audio checks
 
-Run `pnpm run audio-check` (or `pnpm run audio-check webkit`) after any change to `src/js/audio.ts`, and before opening its PR; CI doesn't run it. It Rustles the live page in all three engines (about 70 s), records the output from an AudioWorklet, and fails on:
+Use `src/js/chime.test.ts` to check timing, admission and voice IDs without Web Audio. Use `src/js/audio.test.ts` to check how playback handles those decisions and resets between sessions. Neither measures the sound visitors hear.
+
+Run `pnpm run audio-check` in all three engines after changing `src/js/chime.ts` or `src/js/audio.ts`, and before opening its PR; CI doesn't run it. It Rustles the live page in all three engines (about 70 s), records the output from an AudioWorklet, and fails on:
 
 - **loud**: an output peak over 0.5 (normal is about 0.2).
 - **buzz**: energy above 4.5 kHz over -70 dB relative to the whole signal. Chimes have almost nothing up there, so a buzz shows even ~55 dB down.

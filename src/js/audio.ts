@@ -80,7 +80,7 @@ export const createAudio = (
 
   /** Create the live nodes for one accepted Chime. */
   const chime = ({
-    voice,
+    voiceId,
     note,
     start: t,
     end,
@@ -121,7 +121,7 @@ export const createAudio = (
       return osc;
     });
 
-    voices.set(voice, { gain, sources });
+    voices.set(voiceId, { gain, sources });
     return true;
   };
 
@@ -149,12 +149,12 @@ export const createAudio = (
           ]
         : [],
     );
-    plan.releases.forEach(({ voice, at }) => {
-      const released = voices.get(voice);
+    plan.releases.forEach(({ voiceId, at }) => {
+      const released = voices.get(voiceId);
       if (released) silence(released, at);
-      voices.delete(voice);
+      voices.delete(voiceId);
     });
-    plan.expired.forEach((voice) => voices.delete(voice));
+    plan.expired.forEach((voiceId) => voices.delete(voiceId));
     return feedback;
   };
 

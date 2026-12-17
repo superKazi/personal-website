@@ -2,7 +2,7 @@
 
 - When running fallow only run it via npx. Never install globally.
 - Baseline widely available is the target. Baseline newly available features are okay for progressive enhancements.
-- Before checking the page in a browser, changing `src/js/audio.ts`, or when the user hears or sees a problem your checks miss, read `docs/agents/browser-checks.md`.
+- Before checking the page in a browser, changing `src/js/chime.ts` or `src/js/audio.ts`, or when the user hears or sees a problem your checks miss, read `docs/agents/browser-checks.md`.
 
 ## Branch workflow
 

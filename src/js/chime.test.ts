@@ -25,16 +25,16 @@ void test("plans Panel pitches, smoothed strengths and Chimes spread across a fr
   });
 
   assert.deepEqual(
-    plan.chimes.map(({ voice, note, strength, scalePosition }) => ({
-      voice,
+    plan.chimes.map(({ voiceId, note, strength, scalePosition }) => ({
+      voiceId,
       note,
       strength,
       scalePosition,
     })),
     [
-      { voice: 0, note: 0, strength: 0, scalePosition: 0 },
-      { voice: 1, note: 2, strength: 0.125, scalePosition: 0.5 },
-      { voice: 2, note: 4, strength: 0.34375, scalePosition: 1 },
+      { voiceId: 0, note: 0, strength: 0, scalePosition: 0 },
+      { voiceId: 1, note: 2, strength: 0.125, scalePosition: 0.5 },
+      { voiceId: 2, note: 4, strength: 0.34375, scalePosition: 1 },
     ],
   );
   [10.03, 10.05, 10.07].forEach((start, i) =>
@@ -83,14 +83,6 @@ void test("gap-rejected crossings smooth strength without producing feedback", (
 });
 
 void test("the 12 ms minimum gap rejects closer Chimes and admits later ones", () => {
-  const first = planChimes(freshChimeState(), {
-    lengths: [1],
-    crossings: [{ panel: 0, speed: 10 }],
-    now: 0,
-    frameDuration: 0.016,
-    available: true,
-    settings,
-  });
   const input = {
     lengths: [1],
     crossings: [{ panel: 0, speed: 10 }],
@@ -98,12 +90,24 @@ void test("the 12 ms minimum gap rejects closer Chimes and admits later ones", (
     available: true,
     settings,
   };
+  const first = planChimes(freshChimeState(), { ...input, now: 0 });
   assert.equal(
     planChimes(first.nextState, { ...input, now: 0.011999 }).chimes.length,
     0,
   );
   assert.equal(
     planChimes(first.nextState, { ...input, now: 0.012001 }).chimes.length,
+    1,
+  );
+
+  // Subtracting scheduled starts rounds a nominal 12 ms gap differently at different clock times.
+  assert.equal(
+    planChimes(first.nextState, { ...input, now: 0.012 }).chimes.length,
+    0,
+  );
+  const later = planChimes(freshChimeState(), { ...input, now: 1 });
+  assert.equal(
+    planChimes(later.nextState, { ...input, now: 1.012 }).chimes.length,
     1,
   );
 });
@@ -176,7 +180,7 @@ void test("a fresh session has no timing, strength or voice history", () => {
     voices: [],
     lastStart: -Infinity,
     strike: 0,
-    nextVoice: 0,
+    nextVoiceId: 0,
   });
 });
 
@@ -193,14 +197,14 @@ void test("repeated pitches give way before the oldest voice at capacity", () =>
     crossings: [0, 1, 2, 3].map((panel) => ({ panel, speed: 10 })),
   });
   assert.equal(full.releases.length, 1);
-  assert.equal(full.releases[0].voice, 0);
+  assert.equal(full.releases[0].voiceId, 0);
   assert.ok(Math.abs(full.releases[0].at - 0.33) < 1e-9);
   assert.deepEqual(
-    full.nextState.voices.map(({ voice, note }) => ({ voice, note })),
+    full.nextState.voices.map(({ voiceId, note }) => ({ voiceId, note })),
     [
-      { voice: 1, note: 1 },
-      { voice: 2, note: 2 },
-      { voice: 3, note: 3 },
+      { voiceId: 1, note: 1 },
+      { voiceId: 2, note: 2 },
+      { voiceId: 3, note: 3 },
     ],
   );
 
@@ -210,9 +214,9 @@ void test("repeated pitches give way before the oldest voice at capacity", () =>
     now: 0.5,
     frameDuration: 0.016,
   });
-  assert.deepEqual(repeated.releases, [{ voice: 3, at: 0.53 }]);
+  assert.deepEqual(repeated.releases, [{ voiceId: 3, at: 0.53 }]);
   assert.deepEqual(
-    repeated.nextState.voices.map(({ voice }) => voice),
+    repeated.nextState.voices.map(({ voiceId }) => voiceId),
     [1, 2, 4],
   );
 
@@ -222,9 +226,9 @@ void test("repeated pitches give way before the oldest voice at capacity", () =>
     now: 0.6,
     frameDuration: 0.016,
   });
-  assert.deepEqual(overflow.releases, [{ voice: 1, at: 0.63 }]);
+  assert.deepEqual(overflow.releases, [{ voiceId: 1, at: 0.63 }]);
   assert.deepEqual(
-    overflow.nextState.voices.map(({ voice }) => voice),
+    overflow.nextState.voices.map(({ voiceId }) => voiceId),
     [2, 4, 5],
   );
 });
@@ -244,7 +248,7 @@ void test("expired voices disappear without a release", () => {
   assert.deepEqual(next.releases, []);
   assert.deepEqual(next.expired, [0]);
   assert.deepEqual(
-    next.nextState.voices.map(({ voice }) => voice),
+    next.nextState.voices.map(({ voiceId }) => voiceId),
     [1],
   );
 });

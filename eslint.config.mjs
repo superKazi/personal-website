@@ -60,6 +60,10 @@ export default defineConfig([
   {
     files: coreModules.map((name) => `src/js/${name}.ts`),
     rules: {
+      "@typescript-eslint/triple-slash-reference": [
+        "error",
+        { types: "never" },
+      ],
       "@typescript-eslint/no-restricted-imports": [
         "error",
         {

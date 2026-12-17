@@ -1,6 +1,8 @@
 # Functional Core, Imperative Shell for artwork decisions
 
-Keep decisions on plain data so we can replay them in Node instead of reproducing browser behavior. The shell reads the environment, calls the core and applies the results directly; dependencies point inward, including type-only imports. Shared domain definitions belong in the core. ESLint allows core modules to import only other core modules; when adding one, register it in `eslint.config.mjs`.
+Keep decisions on plain data so we can replay them in Node instead of reproducing browser behavior. The shell reads the environment, calls the core and applies the results directly; dependencies point inward, including type-only imports. Shared domain definitions belong in the core.
+
+Core modules may use only static imports from other core modules. Use `import type` for types. ESLint rejects dynamic imports, inline `import()` types and triple-slash type references even within the core, so it can check every import against the same list. Register new core modules in `eslint.config.mjs`.
 
 - **Panel generation (`panel.ts`):** The shell loads the font and supplies pixels and sampling metadata; the core returns ordered Panels with their pieces, filled lengths and seeded colors.
 - **Chime planning (`chime.ts`):** The shell supplies ordered crossings, playback availability and explicit audio time. The core decides which Chimes play, when, which voice IDs to release and what feedback to show. The shell owns live voice handles and synthesis.

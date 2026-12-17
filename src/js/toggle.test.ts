@@ -61,6 +61,17 @@ const pending = () => {
   return { promise, ...settle };
 };
 
+void test("successful activation keeps the optimistic label without another audio request", async (t) => {
+  const change = t.mock.fn(() => Promise.resolve());
+  const { button, label, status } = setup(t, change);
+  button.click();
+  assert.equal(label.textContent, "Turn off audio experience");
+  await setImmediate();
+  assert.equal(label.textContent, "Turn off audio experience");
+  assert.equal(status().textContent, "");
+  assert.equal(change.mock.callCount(), 1);
+});
+
 void test("activation failure rolls the Sound toggle back and reports an accessible retry message", async (t) => {
   const errors = t.mock.method(console, "error", () => {});
   const { button, toggle, label, status } = setup(t, (on) =>
@@ -168,7 +179,7 @@ void test("user clicks count sound-on and sound-off events", (t) => {
   assert.deepEqual(paths, ["sound-on", "sound-off"]);
 });
 
-void test("the retry status clears after six seconds", async (t) => {
+void test("each failed activation gets a fresh six-second retry status", async (t) => {
   t.mock.method(console, "error", () => {});
   const { button, status } = setup(t, (on) =>
     on ? Promise.reject(new Error("blocked")) : Promise.resolve(),
@@ -177,6 +188,13 @@ void test("the retry status clears after six seconds", async (t) => {
   await setImmediate();
   gsap.ticker.sleep();
   assert.notEqual(status().textContent, "");
-  t.mock.timers.tick(6000);
+  t.mock.timers.tick(5000);
+  button.click();
+  assert.equal(status().textContent, "");
+  await setImmediate();
+  gsap.ticker.sleep();
+  t.mock.timers.tick(5999);
+  assert.equal(status().textContent, "Audio couldn’t start. Try again.");
+  t.mock.timers.tick(1);
   assert.equal(status().textContent, "");
 });

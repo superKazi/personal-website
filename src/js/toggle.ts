@@ -1,4 +1,5 @@
 import { gsap } from "gsap";
+import { freshToggleState, type ToggleEvent, transitionToggle } from "./toggle-state.ts";
 
 type Axis = readonly [number, number, number];
 
@@ -90,9 +91,7 @@ export const createSoundToggle = (
   };
 
   // eslint-disable-next-line functional/no-let
-  let on = false;
-  // eslint-disable-next-line functional/no-let
-  let request = 0;
+  let toggleState = freshToggleState();
   // eslint-disable-next-line functional/no-let
   let errorTimer: ReturnType<typeof setTimeout> | undefined;
   gsap.ticker.add((_t, deltaMs) => {
@@ -104,7 +103,7 @@ export const createSoundToggle = (
       kicked ||= bumps[i] > 0;
     }
     // a still, off toggle needs no redraw
-    if (state.on === 0 && !kicked && !on) return;
+    if (state.on === 0 && !kicked && !toggleState.on) return;
     state.phase += dt * 2.4;
     draw();
   });
@@ -132,48 +131,53 @@ export const createSoundToggle = (
     if (e.pointerType === "touch") return;
     for (let i = 0; i < BARS; i++)
       gsap.delayedCall(i * 0.04, bump, [0.5, i / (BARS - 1)]);
-    if (!on) ease(0.3);
+    if (!toggleState.on) ease(0.3);
   });
   button.addEventListener("pointerleave", () => {
-    if (!on) ease(0);
+    if (!toggleState.on) ease(0);
   });
 
-  const showState = (next: boolean) => {
-    on = next;
-    // The label states the action, so aria-pressed would announce the state twice.
-    if (label) label.textContent = `Turn ${on ? "off" : "on"} audio experience`;
-    ease(on ? 1 : 0);
-  };
-  const setOn = async (next: boolean) => {
-    const current = ++request;
+  const dispatch = async (event: ToggleEvent, error?: unknown) => {
+    const { nextState, audioChange, failed } = transitionToggle(toggleState, event);
+    if (event.type === "failure") {
+      if (!failed) return;
+      console.error("Audio unavailable", error);
+    }
+    toggleState = nextState;
     clearTimeout(errorTimer);
-    status.textContent = "";
-    showState(next);
+    status.textContent = nextState.retry ? "Audio couldn’t start. Try again." : "";
+    if (nextState.retry) {
+      errorTimer = setTimeout(() => {
+        void dispatch({ type: "clear-retry" });
+      }, 6000);
+    }
+    if (event.type !== "clear-retry") {
+      // The label states the action, so aria-pressed would announce the state twice.
+      if (label)
+        label.textContent = `Turn ${nextState.on ? "off" : "on"} audio experience`;
+      ease(nextState.on ? 1 : 0);
+    }
+    if (audioChange === undefined) return;
     try {
       // Invoke before awaiting so AudioContext.resume stays inside the user gesture.
-      await onChange(next);
-    } catch (error) {
-      if (current !== request) return;
-      showState(false);
-      console.error("Audio unavailable", error);
-      if (!next) return;
-      status.textContent = "Audio couldn’t start. Try again.";
-      errorTimer = setTimeout(() => {
-        status.textContent = "";
-      }, 6000);
-      try {
-        await onChange(false);
-      } catch (error) {
-        console.error("Audio unavailable", error);
+      await onChange(audioChange);
+    } catch (cause) {
+      if (event.type === "request") {
+        await dispatch(
+          { type: "failure", request: nextState.request, on: audioChange },
+          cause,
+        );
+      } else {
+        console.error("Audio unavailable", cause);
       }
     }
   };
   button.addEventListener("click", () => {
     globalThis.goatcounter?.count({
-      path: `sound-${on ? "off" : "on"}`,
+      path: `sound-${toggleState.on ? "off" : "on"}`,
       event: true,
     });
-    void setOn(!on);
+    void dispatch({ type: "request", on: !toggleState.on });
   });
 
   return {
@@ -188,9 +192,9 @@ export const createSoundToggle = (
       draw();
     },
     bump,
-    isOn: () => on,
+    isOn: () => toggleState.on,
     turnOff: () => {
-      if (on) void setOn(false);
+      if (toggleState.on) void dispatch({ type: "request", on: false });
     },
   };
 };

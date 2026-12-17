@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { config } from "./config.ts";
-import { createRustle, step } from "./rustle.ts";
+import { createRustle, resetPointerHistory, step } from "./rustle.ts";
 
 // a Panel one cap height tall
 const panel = (x: number) => ({ x, pieces: [{ y0: 0, y1: 1 }] });
@@ -17,6 +17,29 @@ const ray = {
   slopeZ: 0,
   source: "pointer" as const,
 };
+
+void test("a resting pointer settles the bend, stops uploads and retains crossings", () => {
+  const r = createRustle([panel(0)], config);
+  const p = { ...ray, x: -0.01, z: config.panels.depth / 4, vx: 0 };
+  step(r, p, 1 / 60);
+  assert.equal(r.changed, true);
+  for (let i = 0; i < 120; i++) step(r, p, 1 / 60);
+  assert.equal(r.bend[0], 0.25);
+  assert.equal(r.changed, false);
+  assert.equal(step(r, { ...p, x: 0.01, vx: 1 }, 1 / 60).length, 1);
+  assert.equal(r.changed, true);
+});
+
+void test("resize resets pointer crossings but keeps keyboard sweeps", () => {
+  for (const source of ["pointer", "keyboard"] as const) {
+    const r = createRustle([panel(0)], config);
+    const p = { ...ray, source, vx: 1 };
+    step(r, { ...p, x: -0.01 }, 1 / 60);
+    resetPointerHistory(r);
+    const crossings = step(r, { ...p, x: 0.01 }, 1 / 60);
+    assert.equal(crossings.length, source === "keyboard" ? 1 : 0);
+  }
+});
 
 const run = (frameMs: number) => {
   const rustle = createRustle(panels, config);

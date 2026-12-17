@@ -108,6 +108,7 @@
       body {
         overflow: hidden;
         overscroll-behavior: none;
+        touch-action: none;
         font-family:
           Degular, Inter, Roboto, "Helvetica Neue", "Arial Nova", "Nimbus Sans",
           Arial, sans-serif;
@@ -123,18 +124,19 @@
         color: #cecdc3;
       }
 
-      /* the name shows only without the piece: no JS, or the script failed */
-      @media not (scripting: none) {
-        .rustle-keyboard:not(:focus-visible),
-        .visually-hidden,
-        body:not(.failed) h1 {
-          position: absolute;
-          inline-size: 1px;
-          block-size: 1px;
-          overflow: hidden;
-          clip-path: inset(50%);
-          white-space: nowrap;
-        }
+      .rustle-keyboard:not(:focus-visible),
+      .visually-hidden,
+      .ready h1 {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+
+      body:not(.ready):not(.failed) h1 {
+        opacity: 0;
       }
 
       .no-js {
@@ -163,12 +165,6 @@
       .failed .loading {
         opacity: 0;
         display: none;
-      }
-
-      @media (scripting: none) {
-        .loading {
-          display: none;
-        }
       }
 
       .loading-mark {
@@ -337,6 +333,7 @@
         inset-inline-start: max(1rem, env(safe-area-inset-left));
         inset-inline-end: calc(max(1rem, env(safe-area-inset-right)) + 3.75rem);
         inline-size: fit-content;
+        overflow-wrap: anywhere;
         /* centered on the Sound toggle's box so both corners share a line */
         font-size: 0.875rem;
         line-height: 1;
@@ -346,13 +343,6 @@
         /* revealed by script once the intro ends */
         visibility: hidden;
         opacity: 0;
-      }
-
-      @media (scripting: none) {
-        .byline {
-          visibility: visible;
-          opacity: 1;
-        }
       }
 
       .byline a {
@@ -411,8 +401,6 @@
 
       canvas {
         visibility: hidden;
-        /* every touch on the piece is a Rustle, never a scroll or zoom */
-        touch-action: none;
         position: fixed;
         inset: 0;
         inline-size: 100%;
@@ -420,6 +408,18 @@
         display: block;
       }
     </style>
+    <noscript>
+      <style>
+        .loading {
+          display: none;
+        }
+        body:not(.ready):not(.failed) h1,
+        .byline {
+          visibility: visible;
+          opacity: 1;
+        }
+      </style>
+    </noscript>
     <meta
       name="subject"
       content="Proof Kazi can kind of code, for the web at least"

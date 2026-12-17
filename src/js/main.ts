@@ -5,7 +5,7 @@ import { createAudio } from "./audio.ts";
 import { playIntro } from "./intro.ts";
 import { buildPanels, loadFont } from "./panels.ts";
 import { createPointer } from "./pointer.ts";
-import { createRustle, step } from "./rustle.ts";
+import { createRustle, resetPointerHistory, step } from "./rustle.ts";
 import { createScene } from "./scene.ts";
 import { createSoundToggle } from "./toggle.ts";
 
@@ -34,6 +34,7 @@ const start = async () => {
       ease: "power2.out",
     });
   const rustle = createRustle(panels, config);
+  scene.setRustle(rustle.angle, rustle.bend);
   // eslint-disable-next-line functional/no-let
   let intro: gsap.core.Tween | undefined;
   // eslint-disable-next-line functional/no-let
@@ -41,8 +42,7 @@ const start = async () => {
 
   const resize = () => {
     scene.resize();
-    // Reframing the word under a resting pointer isn't a swipe.
-    if (rustle.prev?.source === "pointer") rustle.prev = null;
+    resetPointerHistory(rustle);
     toggle.layout(scene.axes());
   };
 
@@ -73,7 +73,7 @@ const start = async () => {
         .forEach(({ strength, scalePosition }) =>
           toggle.bump(0.4 + 0.6 * strength, scalePosition),
         );
-    scene.setRustle(rustle.angle, rustle.bend);
+    if (rustle.changed) scene.setRustle(rustle.angle, rustle.bend);
     scene.render(dt, reduced);
   };
 

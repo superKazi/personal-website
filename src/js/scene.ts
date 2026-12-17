@@ -190,7 +190,7 @@ export const createScene = (
     uniforms,
   });
   // Cache one texel per Grain cell, not per device pixel.
-  const stock = new RenderTarget(gl, {
+  const grainTarget = new RenderTarget(gl, {
     width: 1,
     height: 1,
     depth: false,
@@ -212,17 +212,17 @@ export const createScene = (
       frustumCulled: false,
       renderOrder: -1,
     });
-  const print = background(groundFragment, { uGrainSize: { value: 1 } });
+  const grainPass = background(groundFragment, { uGrainSize: { value: 1 } });
   background(
     `#version 300 es
 precision highp float;
-uniform highp sampler2D uStock;
+uniform highp sampler2D uGrainTexture;
 uniform float uGrainSize;
 out vec4 fragColor;
 void main() {
-  fragColor = texelFetch(uStock, ivec2(gl_FragCoord.xy / uGrainSize), 0);
+  fragColor = texelFetch(uGrainTexture, ivec2(gl_FragCoord.xy / uGrainSize), 0);
 }`,
-    { uStock: { value: stock.texture } },
+    { uGrainTexture: { value: grainTarget.texture } },
   ).setParent(roll);
 
   // one instance per piece; a Panel's pieces share its x, color and motion
@@ -304,7 +304,7 @@ void main() {
     renderer.setSize(innerWidth, innerHeight);
     uniforms.uEdgeWidth.value = config.color.edgeWidth * renderer.dpr;
     uniforms.uGrainSize.value = config.grain.size * renderer.dpr;
-    stock.setSize(
+    grainTarget.setSize(
       Math.ceil(gl.canvas.width / uniforms.uGrainSize.value),
       Math.ceil(gl.canvas.height / uniforms.uGrainSize.value),
     );
@@ -328,7 +328,7 @@ void main() {
     const seed = Math.floor(grainClock * config.grain.fps);
     if (seed !== uniforms.uGrainSeed.value) {
       uniforms.uGrainSeed.value = seed;
-      renderer.render({ scene: print, target: stock });
+      renderer.render({ scene: grainPass, target: grainTarget });
     }
     renderer.render({ scene: roll, camera });
   };

@@ -39,11 +39,18 @@ export const createRustle = (
   prev: null as Pointer | null,
   speed: 0,
   moving: false,
+  changed: false,
   cfg,
   depth,
 });
 
 export type Rustle = ReturnType<typeof createRustle>;
+
+/** Reframing the word under a resting pointer isn't a swipe. */
+// eslint-disable-next-line functional/prefer-immutable-types
+export const resetPointerHistory = (r: Rustle) => {
+  if (r.prev?.source === "pointer") r.prev = null;
+};
 
 /** Where the pointer ray meets Panel `i`, as a fraction of depth from the Spine, or null if it misses. */
 const hit = (
@@ -115,7 +122,9 @@ const push = (
   const w = Math.exp(-d * d);
   if (w <= 1e-3) return 0;
   const target = Math.min(0.95, Math.max(0.1, at));
-  r.bend[i] += (target - r.bend[i]) * (1 - Math.exp(-120 * w * h));
+  const before = r.bend[i];
+  r.bend[i] += (target - before) * (1 - Math.exp(-120 * w * h));
+  if (r.bend[i] !== before) r.moving = true;
   return cfg.strength * r.speed * w;
 };
 
@@ -207,12 +216,26 @@ export const step = (
   dt: number,
 ): Crossing[] => {
   const { cfg, depth } = r;
-  if (!pointer && !r.prev && !r.moving) return [];
+  const prev = r.prev;
+  r.changed = r.moving; // upload the final frame even when it settles
+  if (!r.moving && !pointer && !prev) return [];
+  if (
+    !r.moving &&
+    pointer &&
+    pointer.vx === 0 &&
+    prev?.source === pointer.source &&
+    prev.x === pointer.x &&
+    prev.y === pointer.y &&
+    prev.z === pointer.z &&
+    prev.slopeY === pointer.slopeY &&
+    prev.slopeZ === pointer.slopeZ
+  )
+    return [];
   const frame = Math.min(Math.max(dt, 0), MAX_DT);
 
   // velocity comes with the pointer (GSAP Observer's), not from frame gaps, so uneven
   // events and long pauses can't fake a fast swipe
-  const prev = r.prev;
+  r.moving = false;
   r.speed = pointer?.vx ?? 0;
   r.prev = pointer ? { ...pointer } : null;
   const crossings =
@@ -230,10 +253,11 @@ export const step = (
       Math.max(Math.abs(a), Math.abs(r.velocity[i])),
     ),
   );
-  r.moving = energy > REST;
-  if (!r.moving && !pointer) {
+  if (energy > REST || (energy > 0 && r.speed !== 0)) r.moving = true;
+  else {
     r.angle.fill(0);
     r.velocity.fill(0);
   }
+  r.changed ||= r.moving;
   return crossings;
 };

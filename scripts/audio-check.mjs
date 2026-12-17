@@ -19,6 +19,7 @@ const tap = () => {
     blocks: [],
     running: false,
     contexts: [],
+    starts: 0,
   });
   const code = `registerProcessor("tap", class extends AudioWorkletProcessor {
     buf = new Float32Array(1024);
@@ -35,6 +36,11 @@ const tap = () => {
       return true;
     }
   });`;
+  const start = OscillatorNode.prototype.start;
+  OscillatorNode.prototype.start = function (...args) {
+    s.starts++;
+    return start.apply(this, args);
+  };
   const connect = AudioNode.prototype.connect;
   AudioNode.prototype.connect = function (dest, ...rest) {
     if (dest instanceof AudioDestinationNode && !this.context.__tapped) {
@@ -189,7 +195,15 @@ const check = async (engine, name, url) => {
         0,
       ),
     );
+    await page.mouse.move(300, 620);
+    await page.mouse.move(500, 490, { steps: 15 });
+    await page.waitForTimeout(500);
+    const before = await page.evaluate(() => window.__audioCheck.starts);
+    await page.setViewportSize({ width: 1100, height: 800 });
+    await page.waitForTimeout(500);
     const failures = [
+      (await page.evaluate(() => window.__audioCheck.starts)) !== before &&
+        "resizing under a resting pointer played Chimes",
       !(replay < 0.001) &&
         `old Chimes replayed after unmuting: peak ${replay.toFixed(3)}`,
       peak > MAX_PEAK && `loud: peak ${peak.toFixed(3)} > ${MAX_PEAK}`,

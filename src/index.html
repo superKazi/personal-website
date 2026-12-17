@@ -123,18 +123,10 @@
         color: #cecdc3;
       }
 
-      .rustle-keyboard:not(:focus-visible),
-      .visually-hidden {
-        position: absolute;
-        inline-size: 1px;
-        block-size: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-      }
-
       /* the name shows only without the piece: no JS, or the script failed */
-      @media (scripting: enabled) {
+      @media not (scripting: none) {
+        .rustle-keyboard:not(:focus-visible),
+        .visually-hidden,
         body:not(.failed) h1 {
           position: absolute;
           inline-size: 1px;
@@ -343,6 +335,8 @@
         position: fixed;
         inset-block-end: max(1rem, env(safe-area-inset-bottom));
         inset-inline-start: max(1rem, env(safe-area-inset-left));
+        inset-inline-end: calc(max(1rem, env(safe-area-inset-right)) + 3.75rem);
+        inline-size: fit-content;
         /* centered on the Sound toggle's box so both corners share a line */
         font-size: 0.875rem;
         line-height: 1;

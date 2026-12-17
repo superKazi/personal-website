@@ -207,6 +207,7 @@ export const step = (
   dt: number,
 ): Crossing[] => {
   const { cfg, depth } = r;
+  if (!pointer && !r.prev && !r.moving) return [];
   const frame = Math.min(Math.max(dt, 0), MAX_DT);
 
   // velocity comes with the pointer (GSAP Observer's), not from frame gaps, so uneven

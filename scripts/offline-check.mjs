@@ -49,6 +49,13 @@ try {
           }),
         );
       }, stale);
+      await page.setViewportSize({ width: 375, height: 600 });
+      await page.evaluate(
+        () => (document.documentElement.style.fontSize = "22px"),
+      );
+      const sound = await page.locator(".sound").boundingBox();
+      const byline = await page.locator(".byline").boundingBox();
+      assert.ok(byline.x + byline.width <= sound.x, "Byline overlaps Sound");
       await context.setOffline(true);
       await page.reload();
       await page.waitForFunction(
@@ -60,8 +67,25 @@ try {
         await page.locator('script[type="module"]').getAttribute("src"),
         asset,
       );
+      await page.addInitScript(() => {
+        const getContext = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+          return type === "webgl2"
+            ? null
+            : getContext.call(this, type, ...args);
+        };
+      });
+      await page.reload();
+      await page.waitForSelector("body.failed", { state: "attached" });
+      assert.ok((await page.locator("h1").boundingBox()).width > 1);
+      await page.locator(".byline a").waitFor();
+      await page.locator(".loading").waitFor({ state: "hidden" });
+      assert.equal(
+        await page.locator("button:visible, canvas:visible").count(),
+        0,
+      );
       console.log(
-        `pass ${name}: offline uses the current artwork, not a stale document`,
+        `pass ${name}: Byline fits, offline artwork is current, WebGL fallback works`,
       );
     } catch (error) {
       console.error(`FAIL ${name}: ${String(error).split("\n")[0]}`);

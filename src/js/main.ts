@@ -41,6 +41,8 @@ const start = async () => {
 
   const resize = () => {
     scene.resize();
+    // Reframing the word under a resting pointer isn't a swipe.
+    if (rustle.prev?.source === "pointer") rustle.prev = null;
     toggle.layout(scene.axes());
   };
 

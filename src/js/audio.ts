@@ -1,6 +1,6 @@
 import { BAMBOO, frequency, noteForLength } from "./chime.ts";
 import type { Config } from "./config.ts";
-import type { Panel } from "./panels.ts";
+import type { Panel } from "./panel.ts";
 import type { Crossing } from "./rustle.ts";
 
 interface Voice {

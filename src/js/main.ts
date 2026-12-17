@@ -3,7 +3,7 @@ import { Observer } from "gsap/Observer";
 import { config } from "./config.ts";
 import { createAudio } from "./audio.ts";
 import { playIntro } from "./intro.ts";
-import { buildPanels, loadFont } from "./panels.ts";
+import { buildPanels, loadFont } from "./rasterize.ts";
 import { createPointer } from "./pointer.ts";
 import { createRustle, resetPointerHistory, step } from "./rustle.ts";
 import { createScene } from "./scene.ts";

@@ -1,6 +1,6 @@
 import { gsap } from "gsap";
 import { config } from "./config.ts";
-import type { Panel } from "./panels.ts";
+import type { Panel } from "./panel.ts";
 
 /** Panels rise from below, left to right along the word, reporting each frame's progress per Panel to `setRise`. */
 export const playIntro = (
